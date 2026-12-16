@@ -1,0 +1,208 @@
+# AirUSB
+
+**Make your USB devices wireless with a ~$5 ESP32-S3 board.**
+
+![ESP32-S3](https://img.shields.io/badge/ESP32--S3-supported-blue)
+![ESPHome](https://img.shields.io/badge/ESPHome-2026.3%2B-green)
+![USB/IP](https://img.shields.io/badge/protocol-USB%2FIP-orange)
+![License](https://img.shields.io/badge/license-GPL--3.0-lightgrey)
+![Status](https://img.shields.io/badge/audio%20%26%20low--speed-experimental-yellow)
+
+Printers, scanners, label printers, USB audio and more: plug the device into the board and use it from any PC on your Wi-Fi with its normal drivers.
+
+**USB speeds:** USB 1.1 Full-Speed (12 Mbit/s) and USB 2.0 devices running at full speed, plus USB 1.0 Low-Speed (1.5 Mbit/s) HID devices through the bit-banged host. No High-Speed (480 Mbit/s): the ESP32-S3 has a full-speed USB controller.
+
+## Tested devices
+
+| Device | Type | Status |
+|---|---|---|
+| Epson L3210 | Ink-tank printer + scanner | ✅ print and scan |
+| Xprinter XP-420B | Thermal label printer | ✅ |
+| USB audio DAC (001f:0b21) | USB sound card | ✅ playback (experimental) |
+| USB headset | Audio | ✅ playback (experimental) |
+| Generic HID UPS | Low-Speed HID | ✅ via `ls_usb_hid` (experimental) |
+| Logitech M105 mouse | Low-Speed HID | ✅ enumerates via `ls_usb_hid` |
+
+Most USB printers and scanners should work: the board forwards raw USB, so the PC's own driver does the work. Tested something else? Open an issue and we'll add it.
+
+AirUSB is open-source ESPHome firmware that turns an ESP32-S3 into a Wi-Fi
+USB/IP server. Plug a USB device into the board; a Windows or
+Linux PC on the same network attaches it as if it were plugged in locally, with
+the manufacturer's normal drivers.
+
+## Features
+
+- 🖨️ **Printers and scanners over Wi-Fi**: print and scan with the stock drivers (CUPS/SANE on Linux, vendor drivers on Windows). No custom driver, no print server software.
+- ⚡ **Fast for a $5 chip**: 400-700 KB/s on a good 2.4 GHz link (see below).
+- 🔊 **USB audio over Wi-Fi** (*experimental*): isochronous transfers; tested with a USB DAC, speakers and headsets use the same path.
+- 🐁 **Low-Speed USB host for HID devices such as UPS units** (*experimental*): a bit-banged driver in [`components/ls_usb_hid`](components/ls_usb_hid).
+- 📡 **Discovery**: advertises itself over mDNS as `_usbip._tcp`; standard USB/IP on TCP 3240.
+- 🔄 **Over-the-air updates** through ESPHome OTA after the first flash.
+- 🛡️ **Self-healing**: stall recovery, stale-session takeover, optional VBUS power-cycle for a wedged device.
+
+## What makes it different
+
+- **Cheap, small and standard.** One ESP32-S3 board and a USB-A socket. It speaks plain USB/IP, so the PC side is the stock Linux `usbip` or [usbip-win2](https://github.com/vadimgrn/usbip-win2); nothing proprietary is required.
+- **Throughput that was worked on.** The first working version (April 2026) printed at 120-130 KB/s. Single-submit URBs, a task pipeline, asynchronous bulk IN, a pre-allocated DMA transfer pool and Wi-Fi/TCP tuning brought it to 400-700 KB/s, close to what full-speed USB (12 Mbit/s) leaves after protocol overhead. The ESP32-S3 is a full-speed host; it has no high-speed USB. The steps and measurements are in [HOW-IT-WORKS.md](HOW-IT-WORKS.md).
+- **Isochronous audio (experimental).** Besides bulk and control transfers, the firmware can forward isochronous endpoints, so a USB DAC can play from a PC over Wi-Fi (speakers and headsets use the same mechanism but are less tested). Playback from Linux (PipeWire) is tested; microphones and Windows are not. See [USB audio](#usb-audio-experimental).
+- **Low-Speed devices via a bit-banged host (experimental).** Instead of the S3's USB controller, [`ls_usb_hid`](components/ls_usb_hid/README.md) drives the D+/D- pins directly from software to enumerate Low-Speed HID devices such as UPS units. It is a separate component, not part of the USB/IP firmware.
+- **Honest about limits.** One device, one PC at a time, 2.4 GHz only, no encryption. See [Limitations](#limitations).
+
+## Timeline
+
+Started April 2026: first wireless print on April 6, 2026 at 120-130 KB/s. This public repository begins on December 4, 2026 with a squashed history of that work.
+
+## Also in the ready-made AirUSB (not in this repository)
+
+The commercial AirUSB device, built on this firmware, adds things that are not part of this open-source tree: **captive-portal Wi-Fi setup** from a phone (no reflashing to change networks), **Epson phone printing** (the Epson mobile print apps need an SNMP handshake that the device answers), and a one-click Windows app. See [airusb.app](https://airusb.app). The open-source firmware here uses plain ESPHome Wi-Fi configuration.
+
+## Hardware
+
+- An ESP32-S3 dev board **with octal PSRAM**, for example ESP32-S3-DevKitC-1
+  **N16R8** (16 MB flash, 8 MB PSRAM). An N8R8 works too: set
+  `flash_size: 8MB` in `airusb.yaml`. Boards without PSRAM, or with quad
+  PSRAM (R2), need their own config.
+- Or an **ESP32-S3 Super Mini** (4 MB flash, 2 MB PSRAM): use
+  `airusb-supermini.yaml` instead. Its single USB-C port is the USB host, so you
+  flash it first, then plug the device in through a USB-C OTG adapter and
+  power the board from its 5V pin.
+- A USB-A female socket (breakout board or salvaged).
+- A 5 V supply that can power the board and the device's USB bus (≥1 A
+  recommended). Printers have their own mains supply and draw little from VBUS.
+- Optional: a USB load switch (SY6280, TPS2051, AP2553…) between 5 V and the
+  socket's VBUS. It adds current limiting and lets the firmware power-cycle a
+  stuck device.
+
+## Wiring
+
+| USB-A socket | ESP32-S3                                                       |
+|--------------|----------------------------------------------------------------|
+| VBUS (pin 1) | 5 V, or the load switch output (switch EN → GPIO4)              |
+| D− (pin 2)   | GPIO19                                                         |
+| D+ (pin 3)   | GPIO20                                                         |
+| GND (pin 4)  | GND                                                            |
+
+Keep D+/D− short and twisted together. GPIO19/20 are the S3's native USB
+pins, so the board's native "USB" connector can't be used for anything else
+while this firmware runs. Use the "UART"/"COM" connector for flashing and
+logs. On some DevKitC boards you can skip the socket and plug a USB-OTG
+adapter into the native USB connector, but only if the board feeds 5 V to that
+connector (on some boards this means bridging a solder jumper).
+
+The VBUS-enable pin is set by the `vbus_gpio` substitution (default `4`). It
+is optional: if VBUS is wired straight to 5 V, leave the default or point it
+at any unused pin.
+
+## Build and flash
+
+You need [ESPHome](https://esphome.io) 2026.3 or newer (`pip install esphome`).
+
+```sh
+cp secrets.example.yaml secrets.yaml   # then edit: Wi-Fi name/password, OTA password
+esphome run airusb.yaml                # first time: over USB, on the UART port
+```
+
+Later updates can go over Wi-Fi (`esphome run airusb.yaml` and choose the
+network target). The first flash has to be over serial, because the
+configuration uses QIO flash at 80 MHz, which needs a new bootloader.
+
+When the board is online, it appears as `airusb-XXXXXX.local`, where XXXXXX is
+the end of its MAC address. Open `http://airusb-XXXXXX.local/` for the
+ESPHome status page (uptime, Wi-Fi signal, restart, USB port power).
+
+## Desktop GUI client (Windows and macOS)
+
+This repository includes a cross-platform Electron GUI client in [`clients/airusb-client`](clients/airusb-client):
+
+- mDNS discovery (`_usbip._tcp`) plus manual host/IP entry
+- online check, USB device list, one-click attach/detach and activity log
+- Windows backend: [usbip-win2](https://github.com/vadimgrn/usbip-win2)
+- macOS backend: [usbip-macos](https://github.com/karstx/usbip-macos) (install its pre-signed `usbip.app`; attaching requires its Apple entitlement, or SIP disabled + root for self-built binaries)
+
+Build instructions, macOS notes and limitations are in [`clients/airusb-client/README.md`](clients/airusb-client/README.md). `.github/workflows/build-clients.yml` builds Windows x64 installers and macOS arm64/x64 dmg/zip artifacts on GitHub Actions.
+
+## Use it from Windows (usbip-win2)
+
+1. Install [usbip-win2](https://github.com/vadimgrn/usbip-win2) (signed
+   installer from its Releases page). It includes a GUI and the `usbip` CLI.
+2. List the devices on the board:
+   `usbip list -r airusb-XXXXXX.local` (or use the board's IP address).
+3. Attach the device (the bus ID is normally `1-1`):
+   `usbip attach -r airusb-XXXXXX.local -b 1-1`
+4. Windows detects the printer and installs its driver as if it were plugged in.
+   Detach with `usbip detach -p <port>` (see `usbip port`).
+
+## Use it from Linux
+
+```sh
+sudo modprobe vhci-hcd
+usbip list -r airusb-XXXXXX.local
+sudo usbip attach -r airusb-XXXXXX.local -b 1-1
+# ... print / scan with CUPS and SANE as usual ...
+sudo usbip port              # show the attached port
+sudo usbip detach -p 0
+```
+
+The `usbip` tool is in `linux-tools` / `usbip` / `usbip-utils`, depending on
+your distribution.
+
+## USB audio (experimental)
+
+USB DACs and USB headsets/speakers work too (isochronous transfers). Turn it on
+in `airusb.yaml`:
+
+```yaml
+usbip:
+  usb_audio: true
+```
+
+This gives the USB controller's periodic FIFO room for audio packets (up to
+384 bytes, i.e. 48 kHz stereo 24-bit). It's off by default, so printers and
+scanners keep the stock FIFO split.
+
+- Tested: playback through a USB DAC from Linux (PipeWire), no PC-side
+  changes needed. The firmware keeps about 40 ms of audio queued to ride out
+  Wi-Fi hiccups.
+- Not tested yet: microphones (audio in), Windows (usbip-win2).
+- A Wi-Fi stall longer than about 40 ms can still cause a short dropout.
+- Audio is sensitive to Wi-Fi quality: a good 2.4 GHz signal helps.
+
+## Low-Speed HID host (experimental)
+
+[`components/ls_usb_hid`](components/ls_usb_hid/README.md) is a bit-banged
+Low-Speed USB host (GPIO19/20, no USB PHY) that can read HID devices such as
+UPS units. A ready-to-build example is in
+[`examples/esphome-hid-poll`](examples/esphome-hid-poll). It is not wired into
+`airusb.yaml`, because it takes over the same pins as the USB/IP firmware and
+disables interrupts during packets.
+
+## Limitations
+
+- **One device, one PC at a time.** There's a single USB port and no hub
+  support. When a second PC tries to attach while the device is in use, it's
+  refused. A new attach from the same PC, or after the old session has died,
+  takes over the stale session.
+- **No low-speed devices through USB/IP** (most mice, keyboards and UPSes). The
+  USB/IP server handles full-speed devices only; printers, scanners and flash
+  drives are full-speed. For Low-Speed HID devices see the experimental
+  [`ls_usb_hid`](components/ls_usb_hid/README.md) component.
+- **2.4 GHz Wi-Fi only** (an ESP32-S3 limitation). Expect up to about
+  400 KB/s, depending on signal and congestion.
+- USB/IP has no authentication or encryption. Use it only on a network you
+  trust.
+
+## How it works
+
+See [HOW-IT-WORKS.md](HOW-IT-WORKS.md): the architecture, the speed work, and what it's built on.
+
+## Don't want to build one?
+
+AirUSB is also sold ready-made: a small case with phone-based Wi-Fi setup
+(no reflashing to change networks), a one-click Windows app, Epson phone
+printing and more. See [airusb.app](https://airusb.app).
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE).
+
+Based on [tiehfood/esphome-usbip-printer](https://github.com/tiehfood/esphome-usbip-printer) (GPL-3.0). Thanks to its author for the starting point.

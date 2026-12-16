@@ -1,0 +1,10 @@
+# ESPHome build output
+/.esphome/
+# Your Wi-Fi credentials / keys — never commit
+/secrets.yaml
+__pycache__/
+
+# AirUSB desktop client
+/clients/airusb-client/node_modules/
+/clients/airusb-client/release/
+/clients/airusb-client/*.log

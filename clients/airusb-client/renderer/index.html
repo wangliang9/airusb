@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AirUSB Client</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M10 29a19 19 0 0 1 28 0" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
+              <path d="M16 34a11 11 0 0 1 16 0" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity="0.85" />
+              <circle cx="24" cy="39" r="2.6" fill="currentColor" />
+              <path d="M24 8v10" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1>AirUSB <span>Client</span></h1>
+            <p>ESP32-S3 无线 USB 客户端</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button id="btnAdmin" class="pill pill-warn hidden" title="以管理员身份重新启动客户端">
+            <span class="pill-dot"></span>标准权限 · 点击以管理员身份重启
+          </button>
+          <div id="platformPill" class="pill pill-neutral">
+            <span class="pill-dot"></span><span id="platformText">检测中…</span>
+          </div>
+          <button id="btnSettings" class="icon-btn" title="设置" aria-label="设置">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3.2" />
+              <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01A1.7 1.7 0 0 0 10.05 3V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01c.24.61.82 1.02 1.48 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1.03Z" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="container">
+        <section class="card host-card">
+          <div class="host-row">
+            <div class="host-input-wrap">
+              <label for="hostInput">AirUSB 设备地址</label>
+              <div class="input-group">
+                <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3Z" />
+                </svg>
+                <input
+                  id="hostInput"
+                  list="knownHosts"
+                  placeholder="airusb-37fa90.local 或 192.168.x.x"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                />
+                <datalist id="knownHosts"></datalist>
+              </div>
+            </div>
+            <div class="host-actions">
+              <button id="btnConnect" class="btn primary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+                <span>连接并刷新</span>
+              </button>
+              <button id="btnDiscover" class="btn ghost">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="2" />
+                  <path d="M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2" />
+                </svg>
+                <span>发现设备</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="host-meta">
+            <span id="serverStatus" class="status-badge neutral"><span class="dot"></span><span id="serverStatusText">未连接</span></span>
+            <span id="statusText" class="status-text">输入地址或使用 mDNS 发现设备</span>
+            <span class="spacer"></span>
+            <button id="btnStatusPage" class="link-btn" disabled>打开状态页 ↗</button>
+          </div>
+
+          <div id="discoveredWrap" class="discovered hidden">
+            <span class="muted small">mDNS 发现：</span>
+            <div id="discoveredList" class="chips"></div>
+          </div>
+
+          <div id="backendWarning" class="warning-box hidden">
+            <div class="warning-icon">!</div>
+            <div class="warning-content">
+              <div id="backendWarningText"></div>
+              <div id="backendWarningActions" class="warning-actions"></div>
+            </div>
+          </div>
+        </section>
+
+        <div class="grid">
+          <section class="card list-card">
+            <div class="card-head">
+              <div class="card-title">
+                <span class="card-icon blue" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3v6M9 6h6M12 9v9" />
+                    <circle cx="12" cy="20" r="2" />
+                    <path d="M7 10l-2 2v2M17 10l2 2v2" />
+                  </svg>
+                </span>
+                <h2>可导入的 USB 设备</h2>
+                <span id="deviceCount" class="count">0</span>
+              </div>
+              <button id="btnRefreshDevices" class="btn small ghost" title="刷新设备列表">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />
+                </svg>
+                <span>刷新</span>
+              </button>
+            </div>
+            <div id="deviceList" class="list-body"></div>
+          </section>
+
+          <section class="card list-card">
+            <div class="card-head">
+              <div class="card-title">
+                <span class="card-icon green" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 12l2 2 4-4" />
+                    <circle cx="12" cy="12" r="9" />
+                  </svg>
+                </span>
+                <h2>已附加的设备</h2>
+                <span id="attachedCount" class="count">0</span>
+              </div>
+              <button id="btnRefreshAttached" class="btn small ghost" title="刷新已附加设备">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />
+                </svg>
+                <span>刷新</span>
+              </button>
+            </div>
+            <div id="attachedList" class="list-body"></div>
+            <div id="macNote" class="inline-note hidden">
+              macOS 通过 <code>usbip-macos</code> 附加设备；等时设备（音频/摄像头）与 UAS 磁盘受限。
+            </div>
+          </section>
+        </div>
+
+        <section class="card log-card">
+          <div class="card-head">
+            <div class="card-title">
+              <span class="log-dot"></span>
+              <h2>运行日志</h2>
+            </div>
+            <button id="btnClearLog" class="btn small ghost">清空</button>
+          </div>
+          <div id="logPanel" class="log-panel" aria-live="polite"></div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        AirUSB Client · 一次一设备 · 仅 2.4GHz Wi-Fi · USB/IP 无认证，请仅在可信网络中使用
+      </footer>
+    </div>
+
+    <dialog id="settingsDialog" class="dialog">
+      <form method="dialog" class="dialog-form">
+        <div class="dialog-head">
+          <h2>客户端设置</h2>
+          <p>通常保持留空即可，客户端会自动检测已安装的后端工具。</p>
+        </div>
+
+        <div class="field" id="fieldWin">
+          <label for="winPath">Windows · usbip.exe 路径</label>
+          <input id="winPath" type="text" placeholder="自动检测，例如 C:\Program Files\USBip\usbip.exe" spellcheck="false" />
+          <p class="help">需要先安装 <code>usbip-win2</code>。默认自动查找 <code>C:\Program Files\USBip\usbip.exe</code>。</p>
+        </div>
+
+        <div class="field" id="fieldMac">
+          <label for="macPath">macOS · usbip-macos 路径</label>
+          <input id="macPath" type="text" placeholder="自动检测，例如 /Applications/usbip.app" spellcheck="false" />
+          <p class="help">可填写 <code>usbip.app</code> 应用包路径或可执行文件路径。推荐使用预签名版本以获得附加设备所需的系统权限。</p>
+        </div>
+
+        <div id="backendDetail" class="backend-detail"></div>
+
+        <div class="dialog-actions">
+          <button id="btnSettingsCancel" class="btn ghost" value="cancel" formnovalidate>取消</button>
+          <button id="btnSettingsSave" class="btn primary" value="save">保存设置</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

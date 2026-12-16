@@ -1,0 +1,80 @@
+name: Build AirUSB Client
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "clients/airusb-client/**"
+      - ".github/workflows/build-clients.yml"
+  pull_request:
+    paths:
+      - "clients/airusb-client/**"
+      - ".github/workflows/build-clients.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test parser
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: clients/airusb-client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: clients/airusb-client/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-latest
+            build_cmd: npm run build:win
+            artifact: AirUSB-Client-Windows-x64
+            paths: clients/airusb-client/release/*.exe
+          - name: macOS arm64
+            os: macos-latest
+            build_cmd: npm run build:mac -- --arm64
+            artifact: AirUSB-Client-macOS-arm64
+            paths: |
+              clients/airusb-client/release/*.dmg
+              clients/airusb-client/release/*.zip
+          - name: macOS x64
+            os: macos-latest
+            build_cmd: npm run build:mac -- --x64
+            artifact: AirUSB-Client-macOS-x64
+            paths: |
+              clients/airusb-client/release/*.dmg
+              clients/airusb-client/release/*.zip
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: clients/airusb-client
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: clients/airusb-client/package-lock.json
+      - run: npm ci
+      - run: ${{ matrix.build_cmd }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.paths }}
+          if-no-files-found: error
